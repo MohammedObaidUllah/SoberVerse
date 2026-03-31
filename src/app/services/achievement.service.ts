@@ -49,6 +49,10 @@ export class AchievementService extends ServiceAbstract<Achievements> {
      */
     async detectAchievements() {
         const achievements = await this.list() as AchievementDto[];
+
+        // Fix any achievement descriptions that still have the old $ symbol
+        await this.fixCurrencySymbols(achievements);
+
         const usages = await this.usageService.listActive() as UsageDto[];
         
         // Sort usages by datetime in ascending order
@@ -89,6 +93,20 @@ export class AchievementService extends ServiceAbstract<Achievements> {
         }
     }
     
+    /**
+     * One-time migration: replaces any $ symbols in achievement descriptions with ₹.
+     * Needed because old database entries may have been seeded before the currency fix.
+     */
+    private async fixCurrencySymbols(achievements: AchievementDto[]) {
+        for (const achievement of achievements) {
+            if (achievement.description && achievement.description.includes('$')) {
+                const fixed = { ...achievement, description: achievement.description.replace(/\$/g, '₹') };
+                await this.edit(achievement.id!, fixed);
+                achievement.description = fixed.description;
+            }
+        }
+    }
+
     /**
      * Checks if the user has recorded their first usage entry.
      * Achievement ID: 1 - "First Step"
